@@ -863,36 +863,67 @@ function stopTabAlarm() {
 
     speechSynthesis.speak(utterance);
 }
-  function localAnswer(question) {
-    const q = question.toLowerCase().trim();
-    if (/\b(time|clock)\b/.test(q)) {
-      return `The time is ${new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit" }).format(new Date())}.`;
-    }
-    if (/\b(date|day|today)\b/.test(q)) {
-      return `Today is ${new Intl.DateTimeFormat([], { weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(new Date())}.`;
-    }
-    const definitions = [
-      { keys: ["internet", "what is the internet"], answer: "The internet is a worldwide network that connects computers and devices so they can share information." },
-      { keys: ["computer", "what is a computer"], answer: "A computer is an electronic device that takes input, processes information, stores data, and gives output." },
-      { keys: ["website", "what is a website"], answer: "A website is a collection of related web pages that you can visit using a web browser." },
-      { keys: ["keyboard"], answer: "A keyboard is an input device used to type letters, numbers, and commands into a computer." },
-      { keys: ["dyslexia"], answer: "Dyslexia is a learning difference that can make reading, spelling, and working with written language more difficult. People with dyslexia can learn successfully with suitable support." },
-      { keys: ["syllable"], answer: "A syllable is a beat or unit of sound in a word. For example, the word apple has two syllables." },
-      { keys: ["ai", "artificial intelligence"], answer: "Artificial intelligence, or AI, is technology that helps computers perform tasks that usually need human-like abilities, such as understanding language or recognizing patterns." }
-    ];
-    const found = definitions.find(item => item.keys.some(key => q.includes(key)));
-    if (found) return found.answer;
-    return "I can answer a few built-in questions in this demo, such as the time, date, internet, computer, website, dyslexia, syllable, or artificial intelligence. For other questions, connect an AI service through a secure backend.";
-  }
-  function askAssistant(question) {
+  
+async function askAssistant(question) {
     const cleaned = question.trim();
-    if (!cleaned) return;
+
+    if (!cleaned || assistantRequestInProgress) return;
+
+    assistantRequestInProgress = true;
+
     addMessage(cleaned, "user");
-    const answer = localAnswer(cleaned);
-    addMessage(answer, "assistant");
-    lastAssistantAnswer = answer;
-    speakAssistant(answer);
-  }
+
+    assistantConversation.push({
+        role: "user",
+        content: cleaned
+    });
+
+    addMessage("Thinking...", "assistant");
+
+    const loadingMessage = $("chatLog").lastElementChild;
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/api/chat`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                messages: assistantConversation.slice(-12)
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "AI request failed.");
+        }
+
+        const answer = data.answer;
+
+        loadingMessage.textContent = answer;
+
+        assistantConversation.push({
+            role: "assistant",
+            content: answer
+        });
+
+        lastAssistantAnswer = answer;
+
+        speakAssistant(answer);
+
+    } catch (error) {
+        console.error("Assistant error:", error);
+
+        loadingMessage.textContent =
+            error.message || "Sorry, I could not connect to the AI. Try again.";
+
+    } finally {
+        assistantRequestInProgress = false;
+        $("chatLog").scrollTop = $("chatLog").scrollHeight;
+    }
+}
+
   $("sendQuestionBtn").addEventListener("click", () => {
     askAssistant($("assistantInput").value);
     $("assistantInput").value = "";
