@@ -407,6 +407,13 @@
   const inputText = $("inputText");
   const output = $("output");
   let lastAssistantAnswer = "Hello! Ask me a question.";
+  const API_BASE_URL =
+    location.port === "5500"
+        ? "http://localhost:3000"
+        : "";
+
+const assistantConversation = [];
+let assistantRequestInProgress = false;
 
   // -------------------- SYLLABLE-LIKE READER --------------------
   // This is a simple heuristic, not a full English syllabification engine.
