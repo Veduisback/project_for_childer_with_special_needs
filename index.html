@@ -2,601 +2,1086 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Focus Reader</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101827" />
+  <title>Focus Reader — Accessible Learning Space</title>
+
+  <!-- PDF.js: extracts selectable text from text-based PDFs in the browser. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
   <style>
-    *{
-      margin:0;
-      padding:0;
-      box-sizing:border-box;
-      font-family: "Segoe UI", sans-serif;
+    :root {
+      color-scheme: dark;
+      --bg: #0b1220;
+      --panel: #141f32;
+      --panel-2: #101a2b;
+      --line: rgba(174, 198, 232, .16);
+      --text: #f3f7ff;
+      --muted: #aab8ce;
+      --accent: #7dd3fc;
+      --accent-2: #60a5fa;
+      --good: #86efac;
+      --warn: #fbbf24;
+      --danger: #fca5a5;
+      --radius: 20px;
+      --reader-size: 25px;
     }
 
-    body{
-      background: linear-gradient(135deg,#021024,#052659,#0a4b8e);
-      min-height:100vh;
-      color:white;
-      overflow-x:hidden;
-      padding:30px;
-    }
-
-    body::before{
-      content:'';
-      position:fixed;
-      width:100%;
-      height:100%;
-      left:0;
-      top:0;
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 28px;
+      color: var(--text);
+      font-family: Inter, "Segoe UI", system-ui, sans-serif;
       background:
-      radial-gradient(circle at top left,#0ef4 0%,transparent 30%),
-      radial-gradient(circle at bottom right,#00f2ff33 0%,transparent 25%);
-      z-index:-1;
+        radial-gradient(ellipse at 8% 0%, rgba(14,165,233,.17), transparent 32%),
+        radial-gradient(ellipse at 95% 90%, rgba(59,130,246,.15), transparent 30%),
+        var(--bg);
     }
 
-    h1{
-      text-align:center;
-      margin-bottom:20px;
-      font-size:3rem;
-      color:#8bd6ff;
-      text-shadow:0 0 15px #00d9ff;
+    button, input, textarea, select { font: inherit; }
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 11px 16px;
+      color: #071426;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      font-weight: 750;
+      cursor: pointer;
+      transition: transform .15s ease, filter .15s ease;
+    }
+    button:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    button:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 3px solid #fbbf24;
+      outline-offset: 3px;
+    }
+    button.secondary {
+      color: var(--text);
+      background: #26364f;
+      border: 1px solid var(--line);
+    }
+    button.danger { color: #fff; background: #a8324a; }
+    button:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+    .page { max-width: 1400px; margin: auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+      margin: 0 auto 26px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(2rem, 4vw, 3rem);
+      letter-spacing: .04em;
+      color: var(--accent);
+    }
+    .brand p { margin: 7px 0 0; color: var(--muted); }
+    .header-chip {
+      border: 1px solid var(--line);
+      background: rgba(20,31,50,.8);
+      border-radius: 999px;
+      padding: 10px 14px;
+      color: var(--muted);
+      font-size: .9rem;
+      white-space: nowrap;
     }
 
-    .container{
-      max-width:1200px;
-      margin:auto;
-      display:grid;
-      grid-template-columns:1fr 1fr;
-      gap:25px;
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+      gap: 22px;
+      align-items: start;
     }
+    .column { display: grid; gap: 22px; min-width: 0; }
+    .card {
+      min-width: 0;
+      padding: 23px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(145deg, rgba(25,39,61,.96), rgba(17,27,44,.96));
+      box-shadow: 0 18px 55px rgba(0,0,0,.18);
+    }
+    .card h2 { margin: 0 0 8px; font-size: 1.25rem; }
+    .subtext { color: var(--muted); font-size: .92rem; line-height: 1.55; margin: 0 0 16px; }
+    textarea, input[type="text"], input[type="file"] {
+      width: 100%;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 14px;
+    }
+    textarea { min-height: 170px; resize: vertical; line-height: 1.6; }
+    input[type="file"] { padding: 11px; }
+    .button-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 13px; }
+    .button-row button { margin: 0; }
+    .divider { height: 1px; background: var(--line); margin: 20px 0; }
+    .reader-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
+      margin: 13px 0;
+    }
+    .reader-toolbar label { color: var(--muted); font-size: .9rem; }
+    .reader-toolbar input { width: 80px; }
+    .reader-output {
+      min-height: 240px;
+      max-height: 560px;
+      overflow: auto;
+      padding: 20px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: #0b1628;
+      font-size: var(--reader-size);
+      line-height: 2.05;
+      letter-spacing: .025em;
+      overflow-wrap: anywhere;
+    }
+    .reader-output .word { display: inline-block; margin-right: .32em; }
+    .reader-output .syllable { color: #d9efff; }
+    .reader-output .syllable:nth-child(even) { color: #fcdca5; }
+    .reader-output:empty::before { content: "Your accessible reading text will appear here."; color: #8293ad; }
 
-    .card{
-      background:rgba(255,255,255,0.06);
-      border:1px solid rgba(255,255,255,0.15);
-      backdrop-filter:blur(10px);
-      border-radius:20px;
-      padding:25px;
-      box-shadow:0 0 20px rgba(0,255,255,0.15);
+    .timer {
+      text-align: center;
+      font-size: clamp(3rem, 8vw, 4.5rem);
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      font-weight: 750;
+      margin: 14px 0 2px;
     }
+    .level, .status { text-align: center; color: var(--muted); margin-top: 8px; }
+    .status { min-height: 24px; color: var(--good); }
+    .break-timer { display: none; text-align: center; color: var(--danger); font-size: 1.5rem; margin: 10px 0; }
+    .alert {
+      display: none; margin-top: 12px; padding: 12px; text-align: center;
+      border-radius: 12px; color: #ffe4e6; background: rgba(190,24,93,.18);
+      border: 1px solid rgba(251,113,133,.45);
+    }
+    .music-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .music-track { padding: 12px; border: 1px solid var(--line); border-radius: 13px; background: rgba(8,18,33,.55); }
+    .music-track strong { display: block; margin-bottom: 9px; }
+    .music-track button { width: 100%; }
 
-    textarea{
-      width:100%;
-      height:250px;
-      border:none;
-      border-radius:15px;
-      background:#02182e;
-      color:white;
-      padding:20px;
-      resize:none;
-      font-size:18px;
-      outline:none;
-      border:1px solid #00bfff66;
+    .assistant-card { border-color: rgba(125,211,252,.3); }
+    .assistant-status {
+      display: inline-flex; align-items: center; gap: 8px;
+      border-radius: 999px; padding: 7px 11px; background: rgba(125,211,252,.1);
+      color: var(--accent); font-size: .85rem; margin: 2px 0 14px;
     }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+    .dot.active { background: var(--good); box-shadow: 0 0 10px var(--good); }
+    .chat-log {
+      height: 220px; overflow: auto; padding: 13px; border-radius: 13px;
+      background: #0b1628; border: 1px solid var(--line);
+    }
+    .message { max-width: 92%; padding: 10px 12px; border-radius: 12px; margin: 0 0 10px; line-height: 1.5; white-space: pre-wrap; }
+    .message.assistant { background: #20344e; }
+    .message.user { background: #164e63; margin-left: auto; }
+    .assistant-input { display: flex; gap: 8px; margin-top: 10px; }
+    .assistant-input input { flex: 1; min-width: 0; }
+    .small-note { font-size: .82rem; color: var(--muted); line-height: 1.5; margin-top: 11px; }
+    .file-name { color: var(--muted); font-size: .85rem; margin-top: 8px; }
+    footer { color: #8494ad; text-align: center; margin: 24px 0 4px; font-size: .82rem; }
 
-    .output{
-      min-height:250px;
-      background:#02182e;
-      border-radius:15px;
-      padding:20px;
-      font-size:26px;
-      line-height:2.2;
-      border:1px solid #00bfff66;
-      overflow-y:auto;
+    @media (max-width: 950px) {
+      body { padding: 18px; }
+      .layout { grid-template-columns: 1fr; }
     }
+    @media (max-width: 560px) {
+      body { padding: 12px; }
+      header { align-items: flex-start; flex-direction: column; }
+      .card { padding: 17px; }
+      .music-grid { grid-template-columns: 1fr; }
+      .assistant-input { flex-wrap: wrap; }
+      .assistant-input input { flex-basis: 100%; }
+    }
+    /* Audio visualizer */
+.audio-visualizer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    height: 55px;
+    margin: 12px auto;
+    padding: 8px 15px;
+    max-width: 350px;
 
-    button{
-      padding:12px 22px;
-      border:none;
-      border-radius:12px;
-      background:linear-gradient(135deg,#00bfff,#006eff);
-      color:white;
-      font-size:16px;
-      cursor:pointer;
-      margin:10px 5px;
-      transition:0.2s;
-      font-weight:bold;
-    }
+    background: rgba(5, 15, 29, 0.65);
+    border: 1px solid rgba(56, 189, 248, 0.2);
+    border-radius: 14px;
+}
 
-    button:hover{
-      transform:scale(1.05);
-      box-shadow:0 0 15px #00d9ff;
-    }
+.audio-visualizer .bar {
+    width: 5px;
+    height: 6px;
+    border-radius: 10px;
 
-    .timer{
-      font-size:60px;
-      text-align:center;
-      margin:20px 0;
-      color:#9ee9ff;
-      text-shadow:0 0 20px #00d9ff;
-    }
+    background: linear-gradient(
+        to top,
+        #6366f1,
+        #38bdf8,
+        #a5f3fc
+    );
 
-    .status{
-      text-align:center;
-      margin-top:10px;
-      font-size:18px;
-      color:#8ff;
-    }
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.3);
+    transition: height 0.07s ease, opacity 0.07s ease;
+    opacity: 0.6;
+}
 
-    .music-box{
-      margin-top:20px;
-      text-align:center;
-    }
+.audio-visualizer.active .bar {
+    opacity: 1;
+}
 
-    .warning{
-      margin-top:15px;
-      color:#ffbebe;
-      text-align:center;
-      font-size:14px;
-    }
+/* Text-to-speech animation */
+.audio-visualizer.speaking .bar {
+    animation: speechWave 0.55s ease-in-out infinite alternate;
+}
 
-    .level{
-      text-align:center;
-      margin-top:10px;
-      font-size:20px;
-      color:#8ff;
-    }
+.audio-visualizer.speaking .bar:nth-child(2n) {
+    animation-delay: 0.15s;
+}
 
-    .focusAlert{
-      background:#ff003355;
-      border:1px solid red;
-      padding:10px;
-      margin-top:10px;
-      border-radius:10px;
-      text-align:center;
-      display:none;
-    }
+.audio-visualizer.speaking .bar:nth-child(3n) {
+    animation-delay: 0.3s;
+}
 
-    @media(max-width:900px){
-      .container{
-        grid-template-columns:1fr;
-      }
+@keyframes speechWave {
+    from {
+        transform: scaleY(0.5);
     }
+    to {
+        transform: scaleY(2.5);
+    }
+}
   </style>
 </head>
 
 <body>
+<div class="page">
+  <header>
+    <div class="brand">
+      <h1>FOCUS READER</h1>
+      <p>A calmer, more accessible space to read, listen and focus.</p>
+    </div>
+    <div class="header-chip">Accessible learning workspace</div>
+  </header>
 
-  <h1>FOCUS READER</h1>
+  <main class="layout">
+    <section class="column">
+      <article class="card">
+        <h2>Easy Reading</h2>
+        <p class="subtext">Paste text or extract selectable text from a PDF. The reader separates words into syllable-like chunks to support easier reading.</p>
+        <textarea id="inputText" aria-label="Text to convert" placeholder="Paste a paragraph here..."></textarea>
+        <div class="button-row">
+          <button id="convertBtn">Convert to easy reading</button>
+          <button class="secondary" id="clearTextBtn">Clear</button>
+        </div>
 
-  <div class="container">
+        <div class="divider"></div>
+        <h2>PDF Reader</h2>
+        <p class="subtext">Choose a text-based PDF. Its text will be extracted in your browser and placed in the reading area. Scanned PDFs need OCR, which is not included in this frontend-only version.</p>
+        <input id="pdfInput" type="file" accept="application/pdf,.pdf" aria-label="Choose a PDF file" />
+        <div class="button-row">
+          <button class="secondary" id="extractPdfBtn">Extract PDF text</button>
+        </div>
+        <div class="file-name" id="pdfStatus" role="status">No PDF selected.</div>
 
-    <!-- LEFT -->
-    <div class="card">
+        <div class="divider"></div>
+        <h2>Reading Output</h2>
+        <div class="reader-toolbar">
+          <label for="fontSize">Text size</label>
+          <button class="secondary" id="decreaseFont" aria-label="Decrease text size">A−</button>
+          <input id="fontSize" type="range" min="18" max="38" value="25" />
+          <button class="secondary" id="increaseFont" aria-label="Increase text size">A+</button>
+          <button class="secondary" id="readTextBtn">Read aloud</button>
+          <button class="secondary" id="stopSpeechBtn">Stop voice</button>
+        </div>
+        <div class="audio-visualizer" id="ttsVisualizer">
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+</div>
+        <div class="reader-output" id="output" aria-live="polite" tabindex="0"></div>
+      </article>
 
-      <h2>Input Paragraph</h2>
-      <br>
-
-      <textarea id="inputText" placeholder="Paste paragraph here..."></textarea>
-
-      <button onclick="convertText()">Convert to Easy Reading</button>
-
-      <div class="warning">
-        🔊 Allow speaker sound and notifications for focus monitoring.
-      </div>
-
-      <div class="music-box">
+      <article class="card">
         <h2>Focus Music</h2>
+        <p class="subtext">Play a background track while reading. Keep the two MP3 files in the same folder as this HTML file.</p>
+        <div class="music-grid">
+          <div class="music-track">
+            <strong>Music 1</strong>
+            <button id="music1Btn">Play Music 1</button>
+          </div>
+          <div class="music-track">
+            <strong>Music 2</strong>
+            <button id="music2Btn">Play Music 2</button>
+          </div>
+        </div>
+        <div class="button-row"><button class="secondary" id="pauseMusicBtn">Pause music</button></div>
+      </article>
 
-        <button onclick="playMusic1()">Play Music 1</button>
-        <button onclick="playMusic2()">Play Music 2</button>
-        <button onclick="pauseMusic()">Pause Music</button>
-      </div>
+      <article class="card">
+        <h2>Audio Input</h2>
+        <p class="subtext">Use your microphone to dictate text. Speech recognition support depends on the browser; Chrome and Edge generally provide the best support.</p>
+        <div class="button-row">
+          <button id="startDictationBtn">🎙 Start speaking</button>
+          <button class="secondary" id="stopDictationBtn" disabled>Stop microphone</button>
+        </div>
+        <div class="file-name" id="micStatus" role="status">Microphone is off.</div>
+      </article>
+    </section>
 
-    </div>
+    <section class="column">
+      <article class="card">
+        <h2>Focus Session</h2>
+        <p class="subtext">Complete a focus session and respond to the end-of-session alert to advance to the next level.</p>
+        <div class="timer" id="timer">05:00</div>
+        <div class="level" id="level">Current Focus Level: 5 Minutes</div>
+        <div class="button-row" style="justify-content:center">
+          <button id="startTimerBtn">START / RESTART</button>
+          <button class="secondary" id="pauseTimerBtn">PAUSE</button>
+          <button class="secondary" id="stopAlarmBtn">STOP ALARM</button>
+          <button class="secondary" id="breakBtn">TAKE A BREAK</button>
+          <button class="secondary" id="resumeBtn">RESUME</button>
+        </div>
+        <div class="break-timer" id="breakTimer">Break time left: 01:00</div>
+        <div class="status" id="status" role="status">Waiting to start...</div>
+        <div class="alert" id="focusAlert">⚠ You left this tab. Return to your reading when ready.</div>
+      </article>
 
-    <!-- RIGHT -->
-    <div class="card">
+      <article class="card assistant-card">
+        <h2>Voice Assistant</h2>
+        <p class="subtext">Ask simple questions by typing or speaking. This frontend can answer a few built-in questions locally. An AI/API connection is needed for general internet definitions and open-ended answers.</p>
+        <div class="assistant-status"><span class="dot" id="assistantDot"></span><span id="assistantState">Assistant ready — tap Start assistant</span></div>
+        <div class="audio-visualizer" id="assistantMicVisualizer">
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+    <span class="bar"></span><span class="bar"></span>
+</div>
+        <div class="chat-log" id="chatLog" aria-live="polite" aria-label="Assistant conversation">
+          <div class="message assistant">Hello! I am your Focus Reader assistant. You can ask me the time, or ask a basic question such as “What is the internet?”</div>
+        </div>
+        <div class="assistant-input">
+          <input id="assistantInput" type="text" placeholder="Ask a question..." aria-label="Ask the voice assistant" />
+          <button id="sendQuestionBtn">Ask</button>
+        </div>
+        <div class="button-row">
+          <button id="startAssistantBtn">Start assistant</button>
+          <button class="secondary" id="stopAssistantBtn">Stop listening</button>
+          <button class="secondary" id="repeatAnswerBtn">Repeat answer</button>
+        </div>
+        <p class="small-note" id="assistantNote">For privacy and browser security, microphone listening and spoken audio may require permission or a user click. The page cannot force-start microphone access on load.</p>
+      </article>
+    </section>
+  </main>
 
-      <h2>Easy Reading Output</h2>
-      <br>
-
-      <div class="output" id="output"></div>
-
-      <div class="timer" id="timer">05:00</div>
-
-      <div class="level" id="level">
-        Current Focus Level: 5 Minutes
-      </div>
-
-      <div style="text-align:center;">
-
-  <button onclick="startTimer()">START</button>
-  <button onclick="stopAlarm()">STOP ALARM</button>
-  <button onclick="resumeTimer()">RESUME</button>
-  <button onclick="pauseForBreak()">BREAK</button>
-
+  <footer>Focus Reader · Frontend prototype · PDF extraction uses PDF.js</footer>
 </div>
 
-<div class="timer" id="breakTimer" style="font-size:35px; display:none; color:#ffb3b3;">
-  Break Time Left: 01:00
-</div>
+<audio id="music1" loop preload="none">
+  <source src="pandora., chillwithme, cødy - interstellar. (SPOTISAVER).mp3" type="audio/mpeg" />
+</audio>
+<audio id="music2" loop preload="none">
+  <source src="Azure - dead end (slowed) (SPOTISAVER).mp3" type="audio/mpeg" />
+</audio>
 
-      <div class="status" id="status">
-        Waiting to start...
-      </div>
+<script>
+  // -------------------- DOM HELPERS --------------------
+  const $ = (id) => document.getElementById(id);
+  const inputText = $("inputText");
+  const output = $("output");
+  let lastAssistantAnswer = "Hello! Ask me a question.";
 
-      <div class="focusAlert" id="focusAlert">
-        ⚠ YOU LEFT THE TAB! FOCUS LOST!
-      </div>
+  // -------------------- SYLLABLE-LIKE READER --------------------
+  // This is a simple heuristic, not a full English syllabification engine.
+  function splitWord(word) {
+    const match = word.match(/^([^A-Za-z]*)([A-Za-z]+)([^A-Za-z]*)$/);
+    if (!match) return word;
 
-    </div>
+    const prefix = match[1], core = match[2], suffix = match[3];
+    const lower = core.toLowerCase();
+    if (lower.length <= 3) return word;
 
-  </div>
+    const groups = lower.match(/[aeiouy]+|[^aeiouy]+/g) || [lower];
+    const chunks = [];
+    let consonants = "";
 
-  <!-- AUDIO FILES -->
-  <audio id="music1" loop>
-    <source src="pandora., chillwithme, cødy - interstellar. (SPOTISAVER).mp3" type="audio/mpeg">
-  </audio>
-
-  <audio id="music2" loop>
-    <source src="Azure - dead end (slowed) (SPOTISAVER).mp3" type="audio/mpeg">
-  </audio>
-
- <script>
-
-    // ---------------------------
-    // SIMPLE SYLLABLE SPLITTER
-    // ---------------------------
-
-    function splitWord(word){
-
-      word = word.toLowerCase();
-
-      let vowels = "aeiouy";
-      let result = "";
-      let current = "";
-
-      for(let i=0;i<word.length;i++){
-
-        current += word[i];
-
-        if(vowels.includes(word[i])){
-
-          if(i+1 < word.length && !vowels.includes(word[i+1])){
-
-            result += current + "-";
-            current = "";
-          }
+    for (let i = 0; i < groups.length; i++) {
+      const part = groups[i];
+      if (/^[aeiouy]+$/.test(part)) {
+        if (chunks.length && consonants) {
+          chunks[chunks.length - 1] += consonants;
+          consonants = "";
         }
+        chunks.push(part);
+      } else {
+        consonants += part;
+      }
+    }
+
+    if (consonants) {
+      if (chunks.length) chunks[chunks.length - 1] += consonants;
+      else chunks.push(consonants);
+    }
+
+    // Keep short words intact and avoid splitting into tiny fragments.
+    const sensible = chunks.filter(Boolean);
+    if (sensible.length < 2 || sensible.some(part => part.length === 1) && core.length < 6) return word;
+    let cursor = 0;
+    const rendered = sensible.map(part => {
+      const piece = core.slice(cursor, cursor + part.length);
+      cursor += part.length;
+      return piece;
+    }).join("-");
+    return prefix + rendered + suffix;
+  }
+
+  function renderEasyText(text) {
+    output.replaceChildren();
+    const tokens = text.split(/(\s+)/);
+    for (const token of tokens) {
+      if (!token) continue;
+      if (/^\s+$/.test(token)) {
+        output.appendChild(document.createTextNode(token));
+      } else {
+        const span = document.createElement("span");
+        span.className = "word";
+        span.textContent = splitWord(token);
+        output.appendChild(span);
+      }
+    }
+  }
+
+  $("convertBtn").addEventListener("click", () => renderEasyText(inputText.value));
+  $("clearTextBtn").addEventListener("click", () => {
+    inputText.value = "";
+    output.replaceChildren();
+    $("pdfStatus").textContent = "Text cleared.";
+  });
+
+  // -------------------- PDF TEXT EXTRACTION --------------------
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+
+  $("extractPdfBtn").addEventListener("click", async () => {
+    const file = $("pdfInput").files[0];
+    if (!file) {
+      $("pdfStatus").textContent = "Choose a PDF file first.";
+      return;
+    }
+    if (!window.pdfjsLib) {
+      $("pdfStatus").textContent = "PDF.js could not load. Check your internet connection and refresh.";
+      return;
+    }
+
+    $("extractPdfBtn").disabled = true;
+    $("pdfStatus").textContent = "Extracting text from PDF...";
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+      const pages = [];
+
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const pageText = content.items
+          .map(item => item.str)
+          .join(" ")
+          .replace(/[ \t]+/g, " ")
+          .trim();
+        pages.push(pageText);
       }
 
-      result += current;
-
-      return result.replace(/--+/g,'-');
-    }
-
-    function convertText(){
-
-      let text = document.getElementById("inputText").value;
-
-      let words = text.split(" ");
-
-      let output = "";
-
-      words.forEach(word=>{
-
-        output += splitWord(word) + " ";
-      });
-
-      document.getElementById("output").innerHTML = output;
-    }
-
-    // ---------------------------
-    // MUSIC
-    // ---------------------------
-
-    let music1 = document.getElementById("music1");
-    let music2 = document.getElementById("music2");
-
-    function playMusic1(){
-      music2.pause();
-      music1.play();
-    }
-
-    function playMusic2(){
-      music1.pause();
-      music2.play();
-    }
-
-    function pauseMusic(){
-      music1.pause();
-      music2.pause();
-    }
-
-    // ---------------------------
-    // BEEP
-    // ---------------------------
-
-    let audioContext;
-
-    function beep(){
-
-      if(!audioContext){
-        audioContext = new(window.AudioContext || window.webkitAudioContext)();
+      const extracted = pages.filter(Boolean).join("\n\n");
+      if (!extracted) {
+        $("pdfStatus").textContent = "No selectable text found. This may be a scanned PDF; OCR is not included yet.";
+        return;
       }
+      inputText.value = extracted;
+      renderEasyText(extracted);
+      $("pdfStatus").textContent = `Extracted text from ${pdf.numPages} page(s).`;
+    } catch (error) {
+      console.error(error);
+      $("pdfStatus").textContent = "Could not read this PDF. It may be damaged, encrypted, or unsupported.";
+    } finally {
+      $("extractPdfBtn").disabled = false;
+    }
+  });
 
-      let oscillator = audioContext.createOscillator();
-      let gainNode = audioContext.createGain();
+  // -------------------- READING SIZE + TEXT TO SPEECH --------------------
+  let readerFontSize = 25;
+  function setReaderSize(value) {
+    readerFontSize = Math.max(18, Math.min(38, value));
+    document.documentElement.style.setProperty("--reader-size", readerFontSize + "px");
+    $("fontSize").value = readerFontSize;
+  }
+  $("fontSize").addEventListener("input", e => setReaderSize(Number(e.target.value)));
+  $("decreaseFont").addEventListener("click", () => setReaderSize(readerFontSize - 2));
+  $("increaseFont").addEventListener("click", () => setReaderSize(readerFontSize + 2));
 
-      oscillator.connect(gainNode);
-      gainNode.connect(audioContext.destination);
+  function getReadableText() {
+    return output.innerText.trim() || inputText.value.trim();
+  }
+  $("readTextBtn").addEventListener("click", () => {
+    const text = getReadableText();
+    if (!text) return;
+    if (!("speechSynthesis" in window)) {
+      alert("Text-to-speech is not supported in this browser.");
+      return;
+    }
+    speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text.replace(/-/g, ""));
+    utterance.rate = 0.88;
+utterance.pitch = 1;
 
-      oscillator.type = "square";
-      oscillator.frequency.value = 900;
+utterance.onstart = () => setTTSVisualizer(true);
 
+utterance.onend = () => setTTSVisualizer(false);
+
+utterance.onerror = () => setTTSVisualizer(false);
+
+speechSynthesis.speak(utterance);
+  });
+  $("stopSpeechBtn").addEventListener("click", () => {
+    speechSynthesis?.cancel();
+    setTTSVisualizer(false);
+});
+
+  // -------------------- MUSIC --------------------
+  const music1 = $("music1"), music2 = $("music2");
+  async function playTrack(track, other) {
+    other.pause();
+    try { await track.play(); }
+    catch { $("status").textContent = "Tap play again to allow audio playback in this browser."; }
+  }
+  $("music1Btn").addEventListener("click", () => playTrack(music1, music2));
+  $("music2Btn").addEventListener("click", () => playTrack(music2, music1));
+  $("pauseMusicBtn").addEventListener("click", () => { music1.pause(); music2.pause(); });
+
+  // -------------------- FOCUS TIMER --------------------
+  const focusLevels = [5, 15, 30, 45, 60];
+  let currentLevel = 0;
+  let totalSeconds = focusLevels[currentLevel] * 60;
+  let mainInterval = null;
+  let breakInterval = null;
+  let breakSeconds = 60;
+  let pausedMainSeconds = totalSeconds;
+  let alarmActive = false;
+  let alarmStartedAt = 0;
+  let alarmRepeat = null;
+  let audioContext = null;
+
+  function updateTimerDisplay() {
+    $("timer").textContent =
+      String(Math.floor(totalSeconds / 60)).padStart(2, "0") + ":" +
+      String(totalSeconds % 60).padStart(2, "0");
+  }
+  function updateLevelDisplay() {
+    $("level").textContent = `Current Focus Level: ${focusLevels[currentLevel]} Minutes`;
+  }
+  function stopMainInterval() {
+    clearInterval(mainInterval);
+    mainInterval = null;
+  }
+  function playBeep(frequency = 880, duration = .45) {
+    try {
+      audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+      if (audioContext.state === "suspended") audioContext.resume();
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(.18, audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + duration);
       oscillator.start();
-
-      gainNode.gain.exponentialRampToValueAtTime(
-        0.0001,
-        audioContext.currentTime + 1
-      );
-
-      oscillator.stop(audioContext.currentTime + 1);
+      oscillator.stop(audioContext.currentTime + duration);
+    } catch (error) { console.warn("Audio alert unavailable", error); }
+  }
+  function startEndAlarm() {
+    alarmActive = true;
+    alarmStartedAt = Date.now();
+    $("status").textContent = "Focus session complete. Stop the alarm to record your response.";
+    playBeep();
+    clearInterval(alarmRepeat);
+    alarmRepeat = setInterval(() => { if (alarmActive) playBeep(880, .4); }, 1300);
+  }
+  function stopEndAlarm() {
+    if (!alarmActive) return;
+    const responseSeconds = (Date.now() - alarmStartedAt) / 1000;
+    alarmActive = false;
+    clearInterval(alarmRepeat);
+    alarmRepeat = null;
+    if (responseSeconds <= 2 && currentLevel < focusLevels.length - 1) {
+      currentLevel++;
+      $("status").textContent = "Quick response! Your next focus level is unlocked.";
+    } else if (responseSeconds <= 2) {
+      $("status").textContent = "Excellent work — you completed the highest focus level!";
+    } else {
+      $("status").textContent = "Focus level unchanged. Try this level again.";
     }
-
-    // ---------------------------
-    // TIMER SYSTEM
-    // ---------------------------
-
-    let timer;
-    let totalSeconds = 300;
-
-    let focusLevels = [5,15,30,45,60];
-    let currentLevel = 0;
-
-    let alarmActive = false;
-    let alarmStartTime = 0;
-
-    let pausedMainTimer = 0;
-
-    function updateDisplay(){
-
-      let mins = Math.floor(totalSeconds / 60);
-      let secs = totalSeconds % 60;
-
-      document.getElementById("timer").innerText =
-      String(mins).padStart(2,'0') + ":" +
-      String(secs).padStart(2,'0');
-    }
-
-    function runMainTimer(){
-
-      clearInterval(timer);
-
-      timer = setInterval(()=>{
-
-        totalSeconds--;
-
-        updateDisplay();
-
-        if(totalSeconds <= 0){
-
-          clearInterval(timer);
-
-          triggerAlarm();
-        }
-
-      },1000);
-    }
-
-    function startTimer(){
-
-      clearInterval(timer);
-
-      totalSeconds = focusLevels[currentLevel] * 60;
-
-      document.getElementById("status").innerText =
-      "Focus session running...";
-
-      updateDisplay();
-
-      runMainTimer();
-    }
-
-    function triggerAlarm(){
-
-      alarmActive = true;
-
-      alarmStartTime = Date.now();
-
-      document.getElementById("status").innerText =
-      "STOP ALARM FAST! Are you focused?";
-
-      beep();
-
-      let repeatAlarm = setInterval(()=>{
-
-        if(alarmActive){
-          beep();
-        }else{
-          clearInterval(repeatAlarm);
-        }
-
-      },1200);
-    }
-
-    function stopAlarm(){
-
-      if(!alarmActive) return;
-
-      let reactionTime = (Date.now() - alarmStartTime) / 1000;
-
-      alarmActive = false;
-
-      if(reactionTime <= 2){
-
-        document.getElementById("status").innerText =
-        "Great focus! Break approved.";
-
-        if(currentLevel < focusLevels.length-1){
-          currentLevel++;
-        }
-
-      }else{
-
-        document.getElementById("status").innerText =
-        "Focus lost. Restarting same level.";
+    updateLevelDisplay();
+  }
+  function startMainTimer() {
+    stopMainInterval();
+    mainInterval = setInterval(() => {
+      if (totalSeconds > 0) totalSeconds--;
+      updateTimerDisplay();
+      if (totalSeconds <= 0) {
+        stopMainInterval();
+        startEndAlarm();
       }
+    }, 1000);
+  }
+  $("startTimerBtn").addEventListener("click", () => {
+    stopMainInterval();
+    clearInterval(breakInterval);
+    stopEndAlarm();
+    $("breakTimer").style.display = "none";
+    totalSeconds = focusLevels[currentLevel] * 60;
+    pausedMainSeconds = totalSeconds;
+    updateTimerDisplay();
+    $("status").textContent = "Focus session running...";
+    startMainTimer();
+  });
+  $("pauseTimerBtn").addEventListener("click", () => {
+    stopMainInterval();
+    pausedMainSeconds = totalSeconds;
+    $("status").textContent = "Focus session paused.";
+  });
+  $("stopAlarmBtn").addEventListener("click", stopEndAlarm);
 
-      document.getElementById("level").innerText =
-      "Current Focus Level: " + focusLevels[currentLevel] + " Minutes";
-    }
-
-    // ---------------------------
-    // TOILET BREAK TIMER
-    // ---------------------------
-
-    let breakInterval;
-    let breakSeconds = 60;
-
-    function updateBreakDisplay(){
-
-      let mins = Math.floor(breakSeconds / 60);
-      let secs = breakSeconds % 60;
-
-      document.getElementById("breakTimer").innerText =
-      "Break Time Left: " +
-      String(mins).padStart(2,'0') + ":" +
-      String(secs).padStart(2,'0');
-    }
-
-    function pauseForBreak(){
-
-      pausedMainTimer = totalSeconds;
-
-      clearInterval(timer);
-
-      breakSeconds = 60;
-
-      document.getElementById("breakTimer").style.display = "block";
-
-      document.getElementById("status").innerText =
-      "Break started. Return within 1 minute.";
-
+  function updateBreakDisplay() {
+    $("breakTimer").textContent = `Break time left: ${String(Math.floor(breakSeconds / 60)).padStart(2, "0")}:${String(breakSeconds % 60).padStart(2, "0")}`;
+  }
+  $("breakBtn").addEventListener("click", () => {
+    stopMainInterval();
+    pausedMainSeconds = totalSeconds;
+    clearInterval(breakInterval);
+    breakSeconds = 60;
+    $("breakTimer").style.display = "block";
+    updateBreakDisplay();
+    $("status").textContent = "Break started. Return when the minute is over.";
+    breakInterval = setInterval(() => {
+      breakSeconds--;
       updateBreakDisplay();
+      if (breakSeconds <= 0) {
+        clearInterval(breakInterval);
+        breakInterval = null;
+        $("status").textContent = "Break over. Please return to your session.";
+        playBeep(1050, .8);
+      }
+    }, 1000);
+  });
+  $("resumeBtn").addEventListener("click", () => {
+    clearInterval(breakInterval);
+    breakInterval = null;
+    $("breakTimer").style.display = "none";
+    totalSeconds = pausedMainSeconds;
+    updateTimerDisplay();
+    $("status").textContent = "Focus session resumed.";
+    startMainTimer();
+  });
+  updateTimerDisplay();
+  updateLevelDisplay();
 
-      clearInterval(breakInterval);
+  // -------------------- TAB-CHANGE FOCUS ALERT --------------------
+  let tabSwitchTimeout = null;
+  let tabAlarmInterval = null;
+  let focusSirenTimer = null;
+let focusSirenContext = null;
 
-      breakInterval = setInterval(()=>{
+function startTabAlarm() {
+    if (focusSirenTimer) return;
 
-        breakSeconds--;
+    try {
+        focusSirenContext ||= new (
+            window.AudioContext || window.webkitAudioContext
+        )();
 
-        updateBreakDisplay();
+        focusSirenContext.resume();
 
-        if(breakSeconds <= 0){
+        const frequencies = [950, 1450, 1100, 1600];
+        let index = 0;
 
-          clearInterval(breakInterval);
+        function siren() {
+            if (!document.hidden) {
+                stopTabAlarm();
+                return;
+            }
 
-          document.getElementById("status").innerText =
-          "BREAK OVER! RETURN NOW!";
+            const oscillator = focusSirenContext.createOscillator();
+            const gain = focusSirenContext.createGain();
 
-          startTabAlarm();
+            oscillator.type = "sawtooth";
+            oscillator.frequency.value =
+                frequencies[index++ % frequencies.length];
+
+            gain.gain.setValueAtTime(
+                0.0001,
+                focusSirenContext.currentTime
+            );
+
+            gain.gain.exponentialRampToValueAtTime(
+                0.35,
+                focusSirenContext.currentTime + 0.03
+            );
+
+            gain.gain.setTargetAtTime(
+                0.0001,
+                focusSirenContext.currentTime + 0.25,
+                0.04
+            );
+
+            oscillator.connect(gain);
+            gain.connect(focusSirenContext.destination);
+
+            oscillator.start();
+            oscillator.stop(focusSirenContext.currentTime + 0.4);
         }
 
-      },1000);
+        siren();
+        focusSirenTimer = setInterval(siren, 400);
+
+    } catch (error) {
+        console.error("Alarm could not start:", error);
     }
+}
 
-    function resumeTimer(){
-
+function stopTabAlarm() {
+    if (focusSirenTimer) {
+        clearInterval(focusSirenTimer);
+        focusSirenTimer = null;
+    }
+}
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      $("focusAlert").style.display = "block";
+      clearTimeout(tabSwitchTimeout);
+      tabSwitchTimeout = setTimeout(() => {
+        if (document.hidden) startTabAlarm();
+      }, 2000);
+    } else {
+      clearTimeout(tabSwitchTimeout);
       stopTabAlarm();
-
-      clearInterval(breakInterval);
-
-      document.getElementById("breakTimer").style.display = "none";
-
-      totalSeconds = pausedMainTimer;
-
-      updateDisplay();
-
-      document.getElementById("status").innerText =
-      "Focus session resumed.";
-
-      runMainTimer();
+      $("focusAlert").style.display = "none";
     }
+  });
 
-    updateDisplay();
+  // -------------------- SPEECH INPUT / DICTATION --------------------
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let dictation = null;
+  if (SpeechRecognition) {
+    dictation = new SpeechRecognition();
+    dictation.continuous = true;
+    dictation.interimResults = true;
+    dictation.lang = "en-IN";
+    dictation.onresult = event => {
+      let finalText = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) finalText += event.results[i][0].transcript + " ";
+      }
+      if (finalText) {
+        inputText.value = (inputText.value.trim() ? inputText.value.trim() + " " : "") + finalText.trim();
+      }
+    };
+    dictation.onerror = event => $("micStatus").textContent = `Microphone: ${event.error}`;
+    dictation.onend = () => {
+      $("startDictationBtn").disabled = false;
+      $("stopDictationBtn").disabled = true;
+      $("micStatus").textContent = "Microphone is off.";
+    };
+  } else {
+    $("micStatus").textContent = "Speech recognition is not supported in this browser.";
+    $("startDictationBtn").disabled = true;
+  }
+  $("startDictationBtn").addEventListener("click", () => {
+    if (!dictation) return;
+    try {
+      dictation.start();
+      $("startDictationBtn").disabled = true;
+      $("stopDictationBtn").disabled = false;
+      $("micStatus").textContent = "Listening... speak clearly.";
+    } catch { $("micStatus").textContent = "Microphone is already active or unavailable."; }
+  });
+  $("stopDictationBtn").addEventListener("click", () => dictation?.stop());
 
-    // ---------------------------
-    // LOUD CONTINUOUS TAB ALERT
-    // ---------------------------
+  // -------------------- VOICE ASSISTANT: LOCAL FRONTEND DEMO --------------------
+  const AssistantRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let assistantRecognition = null;
+  let assistantListening = false;
+  let assistantLastResponse = "";
 
-    let tabAlarmInterval = null;
-    let tabSwitchTimeout = null;
+  function addMessage(text, who) {
+    const message = document.createElement("div");
+    message.className = `message ${who}`;
+    message.textContent = text;
+    $("chatLog").appendChild(message);
+    $("chatLog").scrollTop = $("chatLog").scrollHeight;
+  }
+  function speakAssistant(text) {
+    assistantLastResponse = text;
 
-    function startTabAlarm(){
+    if (!("speechSynthesis" in window)) return;
 
-      if(tabAlarmInterval) return;
+    speechSynthesis.cancel();
 
-      tabAlarmInterval = setInterval(()=>{
+    const utterance = new SpeechSynthesisUtterance(text);
 
-        if(!audioContext){
-          audioContext = new(window.AudioContext || window.webkitAudioContext)();
-        }
+    utterance.rate = 0.92;
+    utterance.pitch = 1;
 
-        let oscillator = audioContext.createOscillator();
-        let gainNode = audioContext.createGain();
+    utterance.onstart = () => setTTSVisualizer(true);
+    utterance.onend = () => setTTSVisualizer(false);
+    utterance.onerror = () => setTTSVisualizer(false);
 
-        oscillator.connect(gainNode);
-        gainNode.connect(audioContext.destination);
+    speechSynthesis.speak(utterance);
+}
+  function localAnswer(question) {
+    const q = question.toLowerCase().trim();
+    if (/\b(time|clock)\b/.test(q)) {
+      return `The time is ${new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit" }).format(new Date())}.`;
+    }
+    if (/\b(date|day|today)\b/.test(q)) {
+      return `Today is ${new Intl.DateTimeFormat([], { weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(new Date())}.`;
+    }
+    const definitions = [
+      { keys: ["internet", "what is the internet"], answer: "The internet is a worldwide network that connects computers and devices so they can share information." },
+      { keys: ["computer", "what is a computer"], answer: "A computer is an electronic device that takes input, processes information, stores data, and gives output." },
+      { keys: ["website", "what is a website"], answer: "A website is a collection of related web pages that you can visit using a web browser." },
+      { keys: ["keyboard"], answer: "A keyboard is an input device used to type letters, numbers, and commands into a computer." },
+      { keys: ["dyslexia"], answer: "Dyslexia is a learning difference that can make reading, spelling, and working with written language more difficult. People with dyslexia can learn successfully with suitable support." },
+      { keys: ["syllable"], answer: "A syllable is a beat or unit of sound in a word. For example, the word apple has two syllables." },
+      { keys: ["ai", "artificial intelligence"], answer: "Artificial intelligence, or AI, is technology that helps computers perform tasks that usually need human-like abilities, such as understanding language or recognizing patterns." }
+    ];
+    const found = definitions.find(item => item.keys.some(key => q.includes(key)));
+    if (found) return found.answer;
+    return "I can answer a few built-in questions in this demo, such as the time, date, internet, computer, website, dyslexia, syllable, or artificial intelligence. For other questions, connect an AI service through a secure backend.";
+  }
+  function askAssistant(question) {
+    const cleaned = question.trim();
+    if (!cleaned) return;
+    addMessage(cleaned, "user");
+    const answer = localAnswer(cleaned);
+    addMessage(answer, "assistant");
+    lastAssistantAnswer = answer;
+    speakAssistant(answer);
+  }
+  $("sendQuestionBtn").addEventListener("click", () => {
+    askAssistant($("assistantInput").value);
+    $("assistantInput").value = "";
+  });
+  $("assistantInput").addEventListener("keydown", event => {
+    if (event.key === "Enter") $("sendQuestionBtn").click();
+  });
+  $("repeatAnswerBtn").addEventListener("click", () => {
+    if (lastAssistantAnswer) speakAssistant(lastAssistantAnswer);
+  });
 
-        oscillator.type = "sawtooth";
-        oscillator.frequency.value = 1400;
+  function startAssistant() {
+    // A click is required by many browsers before microphone/audio can be enabled.
+    if (!AssistantRecognition) {
+      $("assistantState").textContent = "Voice input is unsupported; you can still type questions.";
+      speakAssistant("Hello. You can type a question in the assistant box.");
+      return;
+    }
+    if (assistantListening) return;
+    assistantRecognition = new AssistantRecognition();
+    assistantRecognition.lang = "en-IN";
+    assistantRecognition.continuous = true;
+    assistantRecognition.interimResults = false;
+    assistantRecognition.onstart = () => {
+      startMicVisualizer();
+      assistantListening = true;
+      $("assistantDot").classList.add("active");
+      $("assistantState").textContent = "Listening — ask me a question";
+    };
+    assistantRecognition.onresult = event => {
+      const transcript = event.results[event.results.length - 1][0].transcript;
+      askAssistant(transcript);
+    };
+    assistantRecognition.onerror = event => {
+      $("assistantState").textContent = `Voice input issue: ${event.error}. You can type instead.`;
+    };
+    assistantRecognition.onend = () => {
+      stopMicVisualizer();
+      assistantListening = false;
+      $("assistantDot").classList.remove("active");
+      if ($("assistantState").textContent.startsWith("Listening")) {
+        $("assistantState").textContent = "Assistant ready — tap Start assistant";
+      }
+    };
+    try {
+      assistantRecognition.start();
+      speakAssistant("Hello! I am your Focus Reader assistant. Ask me a question whenever you are ready.");
+    } catch {
+      $("assistantState").textContent = "Could not start microphone. Check browser permission.";
+    }
+  }
+  function stopAssistant() {
+    setTTSVisualizer(false);
+    assistantRecognition?.stop();
+    assistantListening = false;
+    $("assistantDot").classList.remove("active");
+    $("assistantState").textContent = "Assistant stopped.";
+    speechSynthesis?.cancel();
+  }
+  $("startAssistantBtn").addEventListener("click", startAssistant);
+  $("stopAssistantBtn").addEventListener("click", stopAssistant);
 
-        gainNode.gain.value = 0.4;
+  // Browsers block automatic microphone access/audio playback without a user gesture.
+  // Offer an automatic greeting when possible; the Start assistant button enables listening.
+  window.addEventListener("load", () => {
+    $("assistantState").textContent = "Assistant ready — tap Start assistant to enable voice.";
+    if ("speechSynthesis" in window) {
+      setTimeout(() => {
+        try { speakAssistant("Welcome to Focus Reader. Tap Start assistant to talk with me."); }
+        catch { /* Browser may require a user gesture before speech playback. */ }
+      }, 500);
+    }
+  });
+  // ======================================
+// MICROPHONE SOUND LEVEL VISUALIZER
+// ======================================
 
-        oscillator.start();
+let visualizerStream = null;
+let visualizerContext = null;
+let visualizerAnalyser = null;
+let visualizerFrame = null;
 
-        oscillator.frequency.exponentialRampToValueAtTime(
-          300,
-          audioContext.currentTime + 0.25
+async function startMicVisualizer() {
+    if (visualizerStream) return;
+
+    try {
+        visualizerStream = await navigator.mediaDevices.getUserMedia({
+            audio: true
+        });
+
+        visualizerContext = new (
+            window.AudioContext || window.webkitAudioContext
+        )();
+
+        await visualizerContext.resume();
+
+        visualizerAnalyser = visualizerContext.createAnalyser();
+        visualizerAnalyser.fftSize = 256;
+
+        const source = visualizerContext.createMediaStreamSource(
+            visualizerStream
         );
 
-        oscillator.stop(audioContext.currentTime + 0.3);
+        source.connect(visualizerAnalyser);
 
-      },350);
+        const data = new Uint8Array(
+            visualizerAnalyser.fftSize
+        );
+
+        function animate() {
+            visualizerAnalyser.getByteTimeDomainData(data);
+
+            let sum = 0;
+
+            for (let value of data) {
+                const normalized = (value - 128) / 128;
+                sum += normalized * normalized;
+            }
+
+            const volume = Math.min(
+                1,
+                Math.sqrt(sum / data.length) * 6
+            );
+
+            const visualizer = document.getElementById(
+                "assistantMicVisualizer"
+            );
+
+            if (visualizer) {
+                visualizer.classList.add("active");
+
+                [...visualizer.children].forEach((bar, index) => {
+                    const wave = Math.abs(
+                        Math.sin(index * 0.6 + performance.now() * 0.01)
+                    );
+
+                    bar.style.height =
+                        `${5 + volume * (10 + wave * 35)}px`;
+
+                    bar.style.opacity = 0.5 + volume * 0.5;
+                });
+            }
+
+            visualizerFrame = requestAnimationFrame(animate);
+        }
+
+        animate();
+
+    } catch (error) {
+        console.error("Microphone visualizer error:", error);
+    }
+}
+
+function stopMicVisualizer() {
+    if (visualizerFrame) {
+        cancelAnimationFrame(visualizerFrame);
+        visualizerFrame = null;
     }
 
-    function stopTabAlarm(){
-
-      clearInterval(tabAlarmInterval);
-
-      tabAlarmInterval = null;
+    if (visualizerStream) {
+        visualizerStream.getTracks().forEach(track => track.stop());
+        visualizerStream = null;
     }
 
-    document.addEventListener("visibilitychange",()=>{
-
-      if(document.hidden){
-
-        document.getElementById("focusAlert").style.display = "block";
-
-        // WAIT 7 SECONDS BEFORE ALARM
-        tabSwitchTimeout = setTimeout(()=>{
-
-          if(document.hidden){
-            startTabAlarm();
-          }
-
-        },7000);
-
-      }else{
-
-        clearTimeout(tabSwitchTimeout);
-
-        stopTabAlarm();
-
-        document.getElementById("focusAlert").style.display = "none";
-      }
-    });
-
-    // ---------------------------
-    // ASK NOTIFICATION PERMISSION
-    // ---------------------------
-
-    if(Notification.permission !== "granted"){
-      Notification.requestPermission();
+    if (visualizerContext) {
+        visualizerContext.close();
+        visualizerContext = null;
     }
 
+    const visualizer = document.getElementById(
+        "assistantMicVisualizer"
+    );
+
+    if (visualizer) {
+        visualizer.classList.remove("active");
+
+        [...visualizer.children].forEach(bar => {
+            bar.style.height = "6px";
+            bar.style.opacity = "0.6";
+        });
+    }
+}
+
+
+// ======================================
+// TEXT TO SPEECH VISUALIZER
+// ======================================
+
+function setTTSVisualizer(active) {
+    const visualizer = document.getElementById("ttsVisualizer");
+
+    if (!visualizer) return;
+
+    visualizer.classList.toggle("active", active);
+    visualizer.classList.toggle("speaking", active);
+}
 </script>
-
 </body>
 </html>
